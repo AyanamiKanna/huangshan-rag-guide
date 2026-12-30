@@ -1,0 +1,18 @@
+{
+  "name": "huangshan-rag-guide",
+  "version": "1.0.0",
+  "description": "黄山 AI 旅游讲解 RAG 演示项目：混合检索、SSE Agent、位置容错追问与离线回退",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "build:index": "node scripts/build-index.js",
+    "test": "node --test test/*.test.js",
+    "eval": "node scripts/evaluate.js",
+    "demo": "node scripts/demo.js"
+  }
+}

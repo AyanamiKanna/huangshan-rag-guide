@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>黄山云导游 · AI 旅游讲解 RAG</title>
+  <meta name="description" content="基于 RAG 检索增强与位置容错 Agent 的黄山 AI 旅游讲解演示">
+  <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark"><img src="/assets/logo.svg" alt="黄山云导游"></div>
+        <div>
+          <div class="brand-name">黄山云导游</div>
+          <div class="brand-sub">Huangshan RAG Guide</div>
+        </div>
+      </div>
+
+      <button class="new-chat-btn" id="newChatBtn" type="button">
+        <span class="plus">＋</span> 新的讲解
+      </button>
+
+      <section class="side-section">
+        <div class="side-title">最近会话</div>
+        <div class="session-list" id="sessionList"></div>
+      </section>
+
+      <section class="side-section location-panel">
+        <div class="side-title-row">
+          <div class="side-title">我的位置</div>
+          <button class="text-btn" id="clearLocationBtn" type="button">清除</button>
+        </div>
+        <div class="location-slots" id="locationSlots"></div>
+        <div class="manual-location-box">
+          <input id="manualLocationInput" type="text" list="manualLocationList" placeholder="输入景点，如 光明顶 / 排云亭" autocomplete="off">
+          <datalist id="manualLocationList"></datalist>
+          <div class="manual-location-actions">
+            <button class="locate-btn" id="manualOriginBtn" type="button">设为当前位置</button>
+            <button class="locate-btn secondary" id="manualDestinationBtn" type="button">设为目的地</button>
+          </div>
+          <div class="gps-hint" id="manualLocationHint">支持模糊输入，例如“光明”“排云”“北站”</div>
+        </div>
+        <button class="locate-btn" id="locateBtn" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6a2.5 2.5 0 0 1 0 5.5Z"/></svg>
+          使用设备定位
+        </button>
+        <div class="gps-hint" id="gpsHint">定位失败时可在上方手动输入景点，或在弹窗中选择</div>
+      </section>
+
+      <section class="side-section">
+        <div class="side-title">试试这样问</div>
+        <div class="prompt-list" id="promptList"></div>
+      </section>
+
+      <div class="side-footer">
+        <div class="stat-pill" id="llmPill">本地回退讲解</div>
+        <div class="stat-text" id="kbStats">知识库加载中…</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn mobile-only" id="menuBtn" type="button" aria-label="打开菜单">☰</button>
+          <div>
+            <h1>黄山 AI 旅游讲解</h1>
+            <p>混合检索 RAG · 位置容错 Agent · 可追溯引用</p>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <div class="mode-badge" id="modeBadge"><span class="dot"></span><span id="modeText">本地回退</span></div>
+          <button class="ghost-btn" id="toggleMapBtn" type="button">隐藏地图</button>
+        </div>
+      </header>
+
+      <div class="workspace">
+        <section class="chat-panel">
+          <div class="messages" id="messages"></div>
+
+          <div class="location-prompt-bar hidden" id="locationPromptBar">
+            <div class="lp-icon">◎</div>
+            <div class="lp-body">
+              <div class="lp-title" id="lpTitle">需要补充位置信息</div>
+              <div class="lp-desc" id="lpDesc">可手动输入景点名称、地图选点或使用定位；补充后会注入 LLM 再回答</div>
+            </div>
+            <div class="lp-actions" id="lpActions"></div>
+          </div>
+
+          <div class="composer-wrap">
+            <div class="quick-chips" id="quickChips"></div>
+            <form class="composer" id="composer">
+              <textarea id="messageInput" rows="1" placeholder="问黄山景点、路线、门票、交通、住宿或文化…（Enter 发送，Shift+Enter 换行）"></textarea>
+              <button class="send-btn" id="sendBtn" type="submit" aria-label="发送">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12 2-12 2z"/></svg>
+              </button>
+            </form>
+            <div class="composer-foot">回答基于本地黄山知识库与位置估算，票价、开放状态与交通班次请以景区官方公告为准。</div>
+          </div>
+        </section>
+
+        <aside class="context-panel" id="contextPanel">
+          <section class="card map-card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">黄山景点示意地图</div>
+                <div class="card-sub">滚轮/双指缩放 · 拖拽平移 · 点击景点设为位置</div>
+              </div>
+              <button class="mini-btn" id="resetMapBtn" type="button">重置</button>
+            </div>
+            <div class="map-wrap">
+              <div class="map-toolbar" id="mapToolbar">
+                <button class="map-tool-btn" id="mapZoomInBtn" type="button" title="放大地图" aria-label="放大地图">＋</button>
+                <button class="map-tool-btn" id="mapZoomOutBtn" type="button" title="缩小地图" aria-label="缩小地图">－</button>
+                <button class="map-tool-btn" id="mapFitBtn" type="button" title="回到核心景区视图" aria-label="重置缩放">适应</button>
+              </div>
+              <div class="map-zoom-indicator" id="mapZoomIndicator">100%</div>
+              <svg id="mapSvg" viewBox="0 0 460 360" role="img" aria-label="黄山景点示意地图"></svg>
+              <div class="map-legend">
+                <span><i class="lg origin"></i>当前位置</span>
+                <span><i class="lg destination"></i>目的地</span>
+                <span><i class="lg route"></i>路线</span>
+              </div>
+            </div>
+            <div class="place-detail" id="placeDetail">
+              <div class="pd-name">点击地图上的景点查看详情</div>
+              <div class="pd-desc">可手动输入景点、使用右上角按钮缩放地图，或直接对导游说“我在光明顶”。</div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">Agent 执行轨迹</div>
+                <div class="card-sub">位置校验 → 混合检索 → 注入 LLM</div>
+              </div>
+              <span class="trace-status" id="traceStatus">待命</span>
+            </div>
+            <div class="trace-list" id="traceList">
+              <div class="trace-empty">发送问题后，这里会实时展示意图识别、位置容错、检索来源与生成模式。</div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">检索来源</div>
+                <div class="card-sub">BM25 + 哈希向量 + 位置加权</div>
+              </div>
+              <span class="trace-status" id="sourceCount">0</span>
+            </div>
+            <div class="source-list" id="sourceList">
+              <div class="trace-empty">回答生成后展示命中的知识片段与综合得分。</div>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <div class="modal-backdrop hidden" id="locationModal">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <div class="card-title">补充位置信息</div>
+          <div class="card-sub">手动输入景点名称，或选择景点 / 经纬度 / 设备定位</div>
+        </div>
+        <button class="icon-btn" id="closeModalBtn" type="button" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-tabs">
+        <button class="modal-tab active" data-tab="manual" type="button">手动输入</button>
+        <button class="modal-tab" data-tab="pick" type="button">选择景点</button>
+        <button class="modal-tab" data-tab="coords" type="button">经纬度 / GPS</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-foot">
+        <span class="modal-tip">位置仅用于本次行程估算；也支持左侧手动输入或地图点击。</span>
+        <button class="primary-btn" id="applyLocationBtn" type="button">确认补充</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
