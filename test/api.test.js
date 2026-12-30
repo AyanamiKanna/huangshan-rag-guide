@@ -32,7 +32,7 @@ test('健康检查、配置、统计与静态页面接口', async () => {
     const cfg = await fetch(`${base}/api/config`).then((r) => r.json());
     assert.equal(cfg.destination, '黄山风景区');
     const stats = await fetch(`${base}/api/stats`).then((r) => r.json());
-    assert.equal(stats.documentCount, 10);
+    assert.equal(stats.documentCount, 12);
     assert.ok(stats.locations >= 20);
     const html = await fetch(`${base}/`).then((r) => r.text());
     assert.match(html, /黄山云导游/);

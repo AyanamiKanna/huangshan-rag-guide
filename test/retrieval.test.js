@@ -12,9 +12,9 @@ const retriever = HybridRetriever.fromFile({
   retrievalConfig: config.retrieval
 });
 
-test('索引包含 10 篇黄山专题文档与足够分块', () => {
+test('索引包含 12 篇黄山专题文档与足够分块', () => {
   const stats = retriever.stats();
-  assert.equal(stats.documentCount, 10);
+  assert.equal(stats.documentCount, 12);
   assert.ok(stats.chunkCount >= 60);
   assert.ok(stats.vocabularySize > 1000);
 });
